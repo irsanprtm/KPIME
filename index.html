@@ -1,0 +1,757 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Task Card Dashboard</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=DM+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #0a0e1a;
+  --card: #111827;
+  --card2: #1a2235;
+  --bd: #1f2d45;
+  --tx: #e8eaf0;
+  --mu: #6b7a99;
+  --pr: #3b82f6;
+  --pr2: #60a5fa;
+  --green: #10b981;
+  --red: #ef4444;
+  --yellow: #f59e0b;
+  --purple: #8b5cf6;
+  --cyan: #06b6d4;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: 'DM Sans', sans-serif; background: var(--bg); color: var(--tx); min-height: 100vh; }
+
+/* ── Header ── */
+header {
+  background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 100%);
+  border-bottom: 1px solid var(--bd);
+  padding: 20px 32px;
+  display: flex; align-items: center; justify-content: space-between;
+}
+.hdr-title { display: flex; align-items: center; gap: 14px; }
+.hdr-icon { width: 42px; height: 42px; background: var(--pr); border-radius: 10px;
+  display: flex; align-items: center; justify-content: center; font-size: 1.3rem; }
+.hdr-title h1 { font-size: 1.1rem; font-weight: 700; letter-spacing: -.01em; }
+.hdr-title p { font-size: .75rem; color: var(--mu); margin-top: 2px; }
+.hdr-badge { background: rgba(59,130,246,.15); border: 1px solid rgba(59,130,246,.3);
+  border-radius: 20px; padding: 5px 14px; font-size: .75rem; color: var(--pr2); font-family: 'Space Mono', monospace; }
+
+main { padding: 24px 32px; }
+
+/* ── Upload ── */
+.upload {
+  border: 2px dashed var(--bd); border-radius: 14px;
+  background: linear-gradient(135deg, rgba(59,130,246,.05), rgba(139,92,246,.05));
+  padding: 40px; text-align: center; cursor: pointer; transition: all .2s;
+  display: block; margin-bottom: 24px;
+}
+.upload:hover { border-color: var(--pr); background: rgba(59,130,246,.08); }
+.upload input { display: none; }
+.upload .icon { font-size: 2.5rem; margin-bottom: 12px; }
+.upload .t { color: var(--pr2); font-weight: 600; font-size: .95rem; }
+.upload .s { font-size: .78rem; color: var(--mu); margin-top: 6px; }
+
+/* ── Filter ── */
+.fbar {
+  background: var(--card); border: 1px solid var(--bd); border-radius: 12px;
+  padding: 16px 20px; margin-bottom: 20px;
+  display: flex; flex-wrap: wrap; gap: 14px; align-items: flex-end;
+}
+.grp { display: flex; flex-direction: column; gap: 5px; }
+.grp label { font-size: .68rem; font-weight: 700; color: var(--mu); text-transform: uppercase; letter-spacing: .06em; }
+.grp input[type=date], .grp select {
+  background: var(--card2); border: 1px solid var(--bd); border-radius: 8px;
+  padding: 7px 12px; font-size: .85rem; color: var(--tx); outline: none; min-width: 150px;
+}
+.grp input:focus, .grp select:focus { border-color: var(--pr); }
+.btn { padding: 8px 18px; border-radius: 8px; font-weight: 600; font-size: .85rem;
+  cursor: pointer; border: none; transition: all .15s; }
+.btn-b { background: var(--pr); color: #fff; }
+.btn-b:hover { background: #2563eb; }
+.btn-o { background: transparent; color: var(--pr2); border: 1px solid var(--bd); }
+.btn-o:hover { border-color: var(--pr); }
+
+/* ── KPI Grid ── */
+.kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 14px; margin-bottom: 20px; }
+.kpi {
+  background: var(--card); border: 1px solid var(--bd); border-radius: 12px;
+  padding: 18px 20px; position: relative; overflow: hidden;
+  transition: transform .2s;
+}
+.kpi:hover { transform: translateY(-2px); }
+.kpi::after {
+  content: ''; position: absolute; bottom: 0; left: 0; right: 0; height: 3px;
+}
+.kpi.blue::after { background: var(--pr); }
+.kpi.green::after { background: var(--green); }
+.kpi.red::after { background: var(--red); }
+.kpi.yellow::after { background: var(--yellow); }
+.kpi.purple::after { background: var(--purple); }
+.kpi.cyan::after { background: var(--cyan); }
+.kpi .val { font-family: 'Space Mono', monospace; font-size: 2rem; font-weight: 700; line-height: 1; margin-bottom: 6px; }
+.kpi.blue .val { color: var(--pr2); }
+.kpi.green .val { color: var(--green); }
+.kpi.red .val { color: var(--red); }
+.kpi.yellow .val { color: var(--yellow); }
+.kpi.purple .val { color: var(--purple); }
+.kpi.cyan .val { color: var(--cyan); }
+.kpi .lbl { font-size: .72rem; color: var(--mu); font-weight: 500; text-transform: uppercase; letter-spacing: .05em; }
+.kpi .sub { font-size: .7rem; color: var(--mu); margin-top: 4px; }
+
+/* ── Charts ── */
+.chart-grid { display: grid; gap: 16px; margin-bottom: 20px; }
+.chart-grid.two { grid-template-columns: 1fr 1fr; }
+.chart-grid.three { grid-template-columns: 1fr 1fr 1fr; }
+.ccard {
+  background: var(--card); border: 1px solid var(--bd); border-radius: 12px;
+  padding: 20px;
+}
+.ccard h3 {
+  font-size: .75rem; font-weight: 700; color: var(--mu);
+  text-transform: uppercase; letter-spacing: .06em; margin-bottom: 16px;
+  display: flex; align-items: center; gap: 8px;
+}
+.ccard h3 .dot { width: 8px; height: 8px; border-radius: 50%; }
+.chart-wrap { position: relative; }
+.chart-wrap.h240 { height: 240px; }
+.chart-wrap.h300 { height: 300px; }
+.chart-wrap.h360 { height: 360px; }
+
+/* ── Table ── */
+.tw { overflow-x: auto; border-radius: 12px; border: 1px solid var(--bd); }
+table { border-collapse: collapse; font-size: .78rem; min-width: 100%; }
+thead tr { background: #0f172a; }
+thead th { padding: 10px 14px; text-align: left; white-space: nowrap; font-size: .68rem;
+  text-transform: uppercase; letter-spacing: .06em; color: var(--mu); font-weight: 700;
+  position: sticky; top: 0; z-index: 2; border-bottom: 1px solid var(--bd); }
+tbody tr { border-bottom: 1px solid var(--bd); transition: background .1s; }
+tbody tr:hover { background: var(--card2); }
+tbody td { padding: 10px 14px; white-space: nowrap; color: var(--tx); }
+.badge { display: inline-flex; align-items: center; gap: 5px; padding: 3px 10px;
+  border-radius: 20px; font-size: .69rem; font-weight: 700; }
+.badge.p { background: rgba(16,185,129,.15); color: var(--green); border: 1px solid rgba(16,185,129,.25); }
+.badge.np { background: rgba(239,68,68,.15); color: var(--red); border: 1px solid rgba(239,68,68,.25); }
+.badge.nd { background: rgba(107,122,153,.1); color: var(--mu); border: 1px solid var(--bd); }
+.badge.fin { background: rgba(59,130,246,.15); color: var(--pr2); border: 1px solid rgba(59,130,246,.25); }
+.badge.sta { background: rgba(245,158,11,.15); color: var(--yellow); border: 1px solid rgba(245,158,11,.25); }
+
+/* ── Tabs ── */
+.tabs { display: flex; gap: 0; margin-bottom: 16px; border: 1px solid var(--bd);
+  border-radius: 10px; overflow: hidden; width: fit-content; }
+.tabs button { padding: 9px 22px; border: none; background: var(--card);
+  font-size: .85rem; font-weight: 600; color: var(--mu); cursor: pointer; transition: all .15s; }
+.tabs button.on { background: var(--pr); color: #fff; }
+
+/* ── Pagination ── */
+.pg { display: flex; gap: 5px; align-items: center; justify-content: flex-end;
+  margin-top: 12px; flex-wrap: wrap; }
+.pg button { padding: 5px 11px; border: 1px solid var(--bd); border-radius: 6px;
+  background: var(--card); cursor: pointer; font-size: .8rem; color: var(--tx); }
+.pg button:hover, .pg button.on { background: var(--pr); color: #fff; border-color: var(--pr); }
+.pg button:disabled { opacity: .35; cursor: not-allowed; }
+.pg span { font-size: .8rem; color: var(--mu); }
+
+.es { text-align: center; padding: 60px; color: var(--mu); }
+.es .i { font-size: 3rem; margin-bottom: 12px; }
+
+@media (max-width: 900px) {
+  .chart-grid.two, .chart-grid.three { grid-template-columns: 1fr; }
+  main { padding: 16px; }
+}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="hdr-title">
+    <div class="hdr-icon">📋</div>
+    <div>
+      <h1>Task Card Dashboard</h1>
+      <p>Performance Analysis · Selisih Hari · Approval Tracking</p>
+    </div>
+  </div>
+  <div class="hdr-badge" id="hdrBadge">No Data</div>
+</header>
+
+<main>
+
+  <!-- Upload -->
+  <label class="upload" id="UZ">
+    <input type="file" id="FI" accept=".xlsx,.xls">
+    <div class="icon">📊</div>
+    <div class="t" id="UT">Klik atau drag & drop file Excel (.xlsx)</div>
+    <div class="s" id="US">Format: TaskCardReport Excel</div>
+  </label>
+
+  <!-- Filter -->
+  <div class="fbar" id="FB" style="display:none">
+    <div class="grp"><label>Dari Tanggal (Assigned)</label><input type="date" id="DF"></div>
+    <div class="grp"><label>Sampai Tanggal (Assigned)</label><input type="date" id="DT"></div>
+    <div class="grp"><label>Job Title</label>
+      <select id="SJT"><option value="">Semua Job Title</option></select>
+    </div>
+    <div class="grp"><label>Status</label>
+      <select id="SST">
+        <option value="">Semua Status</option>
+        <option value="Finish">Finish</option>
+        <option value="Start">Start</option>
+      </select>
+    </div>
+    <div class="grp"><label>&nbsp;</label><button class="btn btn-b" onclick="go()">🔍 Terapkan</button></div>
+    <div class="grp"><label>&nbsp;</label><button class="btn btn-o" onclick="rst()">↺ Reset</button></div>
+    <div class="grp" style="margin-left:auto"><label>&nbsp;</label><button class="btn btn-b" onclick="expExcel()" style="background:#059669">⬇ Export Excel</button></div>
+  </div>
+
+  <div id="DASH">
+    <div class="es"><div class="i">📊</div><p>Upload file Excel untuk melihat dashboard</p></div>
+  </div>
+
+</main>
+
+<script>
+var BLN=['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'];
+var BLFULL=['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
+var PS=50, raw=[], fil=[], pg=1, curTab='d', charts={};
+
+// ── Upload ──────────────────────────────────────────────────────────────────
+var uz=document.getElementById('UZ');
+document.getElementById('FI').onchange=function(e){if(e.target.files[0])load(e.target.files[0]);};
+uz.ondragover=function(e){e.preventDefault();uz.style.borderColor='#3b82f6';};
+uz.ondragleave=function(){uz.style.borderColor='';};
+uz.ondrop=function(e){e.preventDefault();uz.style.borderColor='';if(e.dataTransfer.files[0])load(e.dataTransfer.files[0]);};
+
+function load(file){
+  document.getElementById('UT').textContent='⏳ Memproses '+file.name+'...';
+  var reader=new FileReader();
+  reader.onload=function(e){
+    var wb=XLSX.read(e.target.result,{type:'binary',cellDates:false});
+    var ws=wb.Sheets[wb.SheetNames[0]];
+    var data=XLSX.utils.sheet_to_json(ws,{raw:false,dateNF:'dd/mm/yyyy'});
+    raw=data;
+    enrich();
+    buildSelects();
+    setDefaultDates();
+    go();
+    document.getElementById('UT').textContent='✅ '+file.name;
+    document.getElementById('US').textContent=raw.length.toLocaleString()+' baris dimuat';
+    document.getElementById('FB').style.display='flex';
+  };
+  reader.readAsBinaryString(file);
+}
+
+// ── Parse date dd/mm/yyyy ───────────────────────────────────────────────────
+function pd(s){
+  if(!s||String(s).trim()==='') return null;
+  var str=String(s).trim().split(' ')[0];
+  var p=str.split('/');
+  if(p.length===3){
+    var dd=+p[0],mm=+p[1],yy=+p[2];
+    if(dd>=1&&dd<=31&&mm>=1&&mm<=12&&yy>=2000&&yy<=2099) return new Date(yy,mm-1,dd);
+  }
+  // yyyy-mm-dd
+  p=str.split('-');
+  if(p.length===3&&p[0].length===4){
+    var yy=+p[0],mm=+p[1],dd=+p[2];
+    if(dd>=1&&dd<=31&&mm>=1&&mm<=12&&yy>=2000&&yy<=2099) return new Date(yy,mm-1,dd);
+  }
+  return null;
+}
+function dkey(d){if(!d)return null;return d.getFullYear()+'-'+zp(d.getMonth()+1)+'-'+zp(d.getDate());}
+function zp(n){return String(n).padStart(2,'0');}
+function fmt(d){return d?d.getDate()+' '+BLFULL[d.getMonth()]+' '+d.getFullYear():'-';}
+function fmtS(d){return d?zp(d.getDate())+'/'+zp(d.getMonth()+1)+'/'+d.getFullYear():'-';}
+function fdate(id){var v=document.getElementById(id).value;if(!v)return null;var p=v.split('-');return new Date(+p[0],+p[1]-1,+p[2]);}
+function esc(s){return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
+function trim(s){return s?String(s).trim():'';}
+
+// ── Enrich ──────────────────────────────────────────────────────────────────
+function enrich(){
+  raw.forEach(function(r){
+    r._assign = pd(r['Job Assigned Date']);
+    r._finish = pd(r['Finish Date']);
+    r._pic    = pd(r['PIC Area Approved Date']);
+    r._mgr    = pd(r['Manager Approved Date']);
+    r._akey   = dkey(r._assign);
+
+    // Selisih 1: Finish - Assign
+    // Perform jika selisih <= 1 (termasuk negatif dan 0)
+    // Not Perform jika selisih > 1
+    if(r._assign&&r._finish){
+      r._sel1=Math.round((r._finish-r._assign)/86400000);
+      r._st1 =r._sel1<=1?'Perform':'Not Perform';
+    } else {r._sel1=null;r._st1='-';}
+
+    // Selisih 2: PIC Approved - Finish
+    // Perform jika selisih <= 1 (termasuk negatif dan 0)
+    // Not Perform jika selisih > 1 atau PIC kosong
+    if(r._finish&&r._pic){
+      r._sel2=Math.round((r._pic-r._finish)/86400000);
+      r._st2 =r._sel2<=1?'Perform':'Not Perform';
+    } else {r._sel2=null;r._st2='Not Perform';}
+
+    r._emp   = trim(r['Employee Name']);
+    r._job   = trim(r['Job Title']);
+    r._unit  = trim(r['Unit']);
+    r._loc   = trim(r['Job Location']);
+    r._status= trim(r['Status']);
+    r._appst = trim(r['Approval Status']);
+  });
+}
+
+// ── Selects ─────────────────────────────────────────────────────────────────
+function buildSelects(){
+  var jts=[]; var jSet={};
+  raw.forEach(function(r){if(r._job&&!jSet[r._job]){jSet[r._job]=1;jts.push(r._job);}});
+  jts.sort();
+  var s=document.getElementById('SJT');
+  s.innerHTML='<option value="">Semua Job Title</option>';
+  jts.forEach(function(j){s.innerHTML+='<option value="'+esc(j)+'">'+esc(j)+'</option>';});
+}
+
+function setDefaultDates(){
+  var keys=raw.map(function(r){return r._akey;}).filter(Boolean).sort();
+  if(!keys.length) return;
+  document.getElementById('DF').value=keys[0];
+  document.getElementById('DT').value=keys[keys.length-1];
+}
+
+// ── Filter ───────────────────────────────────────────────────────────────────
+function go(){
+  var from =fdate('DF');
+  var to   =fdate('DT');
+  var jtF  =document.getElementById('SJT').value;
+  var stF  =document.getElementById('SST').value;
+  var toEnd=to?new Date(to.getFullYear(),to.getMonth(),to.getDate(),23,59,59):null;
+
+  fil=raw.filter(function(r){
+    if(from||toEnd){
+      if(!r._assign) return false;
+      if(from&&r._assign<from) return false;
+      if(toEnd&&r._assign>toEnd) return false;
+    }
+    if(jtF&&r._job!==jtF) return false;
+    if(stF&&r._status!==stF) return false;
+    return true;
+  });
+
+  document.getElementById('hdrBadge').textContent=
+    (from?fmtS(from):'Awal')+' → '+(to?fmtS(to):'Akhir')+' | '+fil.length+' records';
+
+  renderDash();
+}
+
+function rst(){
+  setDefaultDates();
+  document.getElementById('SJT').value='';
+  document.getElementById('SST').value='';
+  go();
+}
+
+// ── Dashboard ────────────────────────────────────────────────────────────────
+function renderDash(){
+  if(!fil.length){
+    document.getElementById('DASH').innerHTML='<div class="es"><div class="i">🔍</div><p>Tidak ada data pada filter ini</p></div>';
+    return;
+  }
+
+  // Compute stats
+  var total=fil.length;
+  var prf1=fil.filter(function(r){return r._st1==='Perform';}).length;
+  var nprf1=fil.filter(function(r){return r._st1==='Not Perform';}).length;
+  var prf2=fil.filter(function(r){return r._st2==='Perform';}).length;
+  var nprf2=fil.filter(function(r){return r._st2==='Not Perform';}).length;
+  var noData2=fil.filter(function(r){return r._st2==='-';}).length;
+  var finCount=fil.filter(function(r){return r._status==='Finish';}).length;
+  var staCount=fil.filter(function(r){return r._status==='Start';}).length;
+
+  // Avg selisih
+  var sel1Vals=fil.filter(function(r){return r._sel1!==null;}).map(function(r){return r._sel1;});
+  var sel2Vals=fil.filter(function(r){return r._sel2!==null;}).map(function(r){return r._sel2;});
+  var avg1=sel1Vals.length?Math.round(sel1Vals.reduce(function(a,b){return a+b;},0)/sel1Vals.length*10)/10:'-';
+  var avg2=sel2Vals.length?Math.round(sel2Vals.reduce(function(a,b){return a+b;},0)/sel2Vals.length*10)/10:'-';
+
+  // By date (assign date) for trend
+  var dateMap={};
+  fil.forEach(function(r){
+    if(!r._akey) return;
+    if(!dateMap[r._akey]) dateMap[r._akey]={prf1:0,nprf1:0,prf2:0,nprf2:0,tot:0};
+    dateMap[r._akey].tot++;
+    if(r._st1==='Perform') dateMap[r._akey].prf1++;
+    if(r._st1==='Not Perform') dateMap[r._akey].nprf1++;
+    if(r._st2==='Perform') dateMap[r._akey].prf2++;
+    if(r._st2==='Not Perform') dateMap[r._akey].nprf2++;
+  });
+  var trendDates=Object.keys(dateMap).sort();
+
+  // By job title
+  var jtMap={};
+  fil.forEach(function(r){
+    if(!r._job) return;
+    if(!jtMap[r._job]) jtMap[r._job]={prf1:0,nprf1:0,tot:0};
+    jtMap[r._job].tot++;
+    if(r._st1==='Perform') jtMap[r._job].prf1++;
+    if(r._st1==='Not Perform') jtMap[r._job].nprf1++;
+  });
+
+  // By location
+  var locMap={};
+  fil.forEach(function(r){
+    if(!r._loc) return;
+    if(!locMap[r._loc]) locMap[r._loc]={tot:0,prf:0};
+    locMap[r._loc].tot++;
+    if(r._st1==='Perform') locMap[r._loc].prf++;
+  });
+
+  // By approval status
+  var appMap={};
+  fil.forEach(function(r){
+    var k=r._appst||'Unknown';
+    appMap[k]=(appMap[k]||0)+1;
+  });
+
+  document.getElementById('DASH').innerHTML=`
+    <!-- KPI -->
+    <div class="kpi-grid">
+      <div class="kpi blue"><div class="val">${total}</div><div class="lbl">Total Records</div></div>
+      <div class="kpi green"><div class="val">${prf1}</div><div class="lbl">Perform (Assign→Finish)</div><div class="sub">${total?Math.round(prf1/total*100):0}% dari total</div></div>
+      <div class="kpi red"><div class="val">${nprf1}</div><div class="lbl">Not Perform (Assign→Finish)</div><div class="sub">${total?Math.round(nprf1/total*100):0}% dari total</div></div>
+      <div class="kpi purple"><div class="val">${prf2}</div><div class="lbl">Perform (Finish→PIC)</div><div class="sub">${total?Math.round(prf2/total*100):0}% dari total</div></div>
+      <div class="kpi yellow"><div class="val">${avg1}</div><div class="lbl">Rata-rata Selisih 1 (hari)</div><div class="sub">Assign → Finish</div></div>
+      <div class="kpi cyan"><div class="val">${avg2}</div><div class="lbl">Rata-rata Selisih 2 (hari)</div><div class="sub">Finish → PIC Approved</div></div>
+    </div>
+
+    <!-- Row 1: Donut x2 + Status -->
+    <div class="chart-grid three">
+      <div class="ccard">
+        <h3><span class="dot" style="background:#10b981"></span>Perform Rate — Assign→Finish</h3>
+        <div class="chart-wrap h240"><canvas id="cD1"></canvas></div>
+      </div>
+      <div class="ccard">
+        <h3><span class="dot" style="background:#8b5cf6"></span>Perform Rate — Finish→PIC Approved</h3>
+        <div class="chart-wrap h240"><canvas id="cD2"></canvas></div>
+      </div>
+      <div class="ccard">
+        <h3><span class="dot" style="background:#f59e0b"></span>Task Status &amp; Approval</h3>
+        <div class="chart-wrap h240"><canvas id="cStatus"></canvas></div>
+      </div>
+    </div>
+
+    <!-- Row 2: Trend -->
+    <div class="chart-grid" style="grid-template-columns:1fr">
+      <div class="ccard">
+        <h3><span class="dot" style="background:#3b82f6"></span>Trend Perform per Tanggal Assign</h3>
+        <div class="chart-wrap h300"><canvas id="cTrend"></canvas></div>
+      </div>
+    </div>
+
+    <!-- Row 3: By Job Title + By Location -->
+    <div class="chart-grid two">
+      <div class="ccard">
+        <h3><span class="dot" style="background:#06b6d4"></span>Perform per Job Title</h3>
+        <div class="chart-wrap h300"><canvas id="cJT"></canvas></div>
+      </div>
+      <div class="ccard">
+        <h3><span class="dot" style="background:#f59e0b"></span>Perform per Lokasi</h3>
+        <div class="chart-wrap h300"><canvas id="cLoc"></canvas></div>
+      </div>
+    </div>
+
+    <!-- Table -->
+    <div style="margin-top:20px">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px">
+        <div class="tabs">
+          <button class="on" onclick="swTab('d')">📋 Detail</button>
+          <button onclick="swTab('e')">👤 Per Karyawan</button>
+        </div>
+        <span style="font-size:.78rem;color:var(--mu)">${fil.length.toLocaleString()} records</span>
+      </div>
+      <div id="TBL"></div>
+      <div class="pg" id="PG"></div>
+    </div>
+  `;
+
+  // Render charts
+  renderDonut('cD1',[prf1,nprf1,total-prf1-nprf1],['Perform','Not Perform','No Data'],['#10b981','#ef4444','#374151']);
+  renderDonut('cD2',[prf2,nprf2,noData2],['Perform','Not Perform','No Data'],['#8b5cf6','#ef4444','#374151']);
+  renderDonut('cStatus',[finCount,staCount],['Finish','Start'],['#3b82f6','#f59e0b']);
+  renderTrend(trendDates,dateMap);
+  renderJT(jtMap);
+  renderLoc(locMap);
+
+  pg=1; curTab='d'; drawTable();
+}
+
+// ── Chart Renderers ──────────────────────────────────────────────────────────
+function dc(id){if(charts[id]){charts[id].destroy();delete charts[id];}}
+
+function renderDonut(id,data,labels,colors){
+  dc(id);
+  charts[id]=new Chart(document.getElementById(id),{
+    type:'doughnut',
+    data:{labels:labels,datasets:[{data:data,backgroundColor:colors,borderWidth:0,hoverOffset:6}]},
+    options:{
+      responsive:true,maintainAspectRatio:false,cutout:'68%',
+      plugins:{
+        legend:{position:'bottom',labels:{color:'#6b7a99',font:{size:11},padding:14}},
+        tooltip:{callbacks:{label:function(ctx){
+          var t=ctx.dataset.data.reduce(function(a,b){return a+b;},0);
+          return ' '+ctx.label+': '+ctx.raw+' ('+Math.round(ctx.raw/t*100)+'%)';
+        }}}
+      }
+    }
+  });
+}
+
+function renderTrend(dates,dm){
+  dc('cTrend');
+  var labels=dates.map(function(d){var dt=new Date(d);return zp(dt.getDate())+' '+BLN[dt.getMonth()];});
+  charts['cTrend']=new Chart(document.getElementById('cTrend'),{
+    type:'line',
+    data:{labels:labels,datasets:[
+      {label:'Perform (Assign→Finish)',data:dates.map(function(d){return dm[d].prf1;}),borderColor:'#10b981',backgroundColor:'rgba(16,185,129,.1)',tension:.3,fill:true,pointRadius:3,borderWidth:2},
+      {label:'Not Perform',data:dates.map(function(d){return dm[d].nprf1;}),borderColor:'#ef4444',backgroundColor:'rgba(239,68,68,.08)',tension:.3,fill:true,pointRadius:3,borderWidth:2},
+      {label:'Perform (Finish→PIC)',data:dates.map(function(d){return dm[d].prf2;}),borderColor:'#8b5cf6',backgroundColor:'rgba(139,92,246,.08)',tension:.3,fill:false,pointRadius:3,borderWidth:2,borderDash:[5,3]}
+    ]},
+    options:{
+      responsive:true,maintainAspectRatio:false,
+      plugins:{legend:{position:'bottom',labels:{color:'#6b7a99',font:{size:11},padding:12}}},
+      scales:{
+        x:{ticks:{color:'#6b7a99',maxTicksLimit:15,font:{size:10}},grid:{color:'rgba(255,255,255,.04)'}},
+        y:{beginAtZero:true,ticks:{color:'#6b7a99',font:{size:10}},grid:{color:'rgba(255,255,255,.04)'}}
+      },
+      interaction:{mode:'index',intersect:false}
+    }
+  });
+}
+
+function renderJT(jtMap){
+  dc('cJT');
+  var labels=Object.keys(jtMap);
+  charts['cJT']=new Chart(document.getElementById('cJT'),{
+    type:'bar',
+    data:{labels:labels,datasets:[
+      {label:'Perform',data:labels.map(function(k){return jtMap[k].prf1;}),backgroundColor:'#10b981',borderRadius:5},
+      {label:'Not Perform',data:labels.map(function(k){return jtMap[k].nprf1;}),backgroundColor:'#ef4444',borderRadius:5}
+    ]},
+    options:{
+      indexAxis:'y',responsive:true,maintainAspectRatio:false,
+      plugins:{legend:{position:'bottom',labels:{color:'#6b7a99',font:{size:11}}}},
+      scales:{
+        x:{beginAtZero:true,ticks:{color:'#6b7a99',font:{size:10}},grid:{color:'rgba(255,255,255,.04)'}},
+        y:{ticks:{color:'#e8eaf0',font:{size:10}},grid:{display:false}}
+      }
+    }
+  });
+}
+
+function renderLoc(locMap){
+  dc('cLoc');
+  var entries=Object.entries(locMap).sort(function(a,b){return b[1].tot-a[1].tot;}).slice(0,8);
+  var labels=entries.map(function(e){return e[0];});
+  charts['cLoc']=new Chart(document.getElementById('cLoc'),{
+    type:'bar',
+    data:{labels:labels,datasets:[
+      {label:'Perform',data:entries.map(function(e){return e[1].prf;}),backgroundColor:'#3b82f6',borderRadius:5},
+      {label:'Not Perform',data:entries.map(function(e){return e[1].tot-e[1].prf;}),backgroundColor:'rgba(239,68,68,.6)',borderRadius:5}
+    ]},
+    options:{
+      indexAxis:'y',responsive:true,maintainAspectRatio:false,
+      plugins:{legend:{position:'bottom',labels:{color:'#6b7a99',font:{size:11}}}},
+      scales:{
+        x:{beginAtZero:true,stacked:false,ticks:{color:'#6b7a99',font:{size:10}},grid:{color:'rgba(255,255,255,.04)'}},
+        y:{ticks:{color:'#e8eaf0',font:{size:10}},grid:{display:false}}
+      }
+    }
+  });
+}
+
+// ── Table ─────────────────────────────────────────────────────────────────────
+function swTab(t){curTab=t;pg=1;document.querySelectorAll('.tabs button').forEach(function(b,i){b.classList.toggle('on',(i===0&&t==='d')||(i===1&&t==='e'));});drawTable();}
+
+function drawTable(){curTab==='d'?drawDetail():drawEmp();}
+
+function drawDetail(){
+  var start=(pg-1)*PS, rows=fil.slice(start,start+PS);
+  var h='<div class="tw"><table><thead><tr>'
+    +'<th>Task Card</th><th>Karyawan</th><th>Job Title</th><th>Lokasi</th>'
+    +'<th>Assign Date</th><th>Finish Date</th>'
+    +'<th>Selisih 1</th><th>Status 1</th>'
+    +'<th>PIC Approved</th><th>Selisih 2</th><th>Status 2</th>'
+    +'<th>Status Task</th><th>Approval</th>'
+    +'</tr></thead><tbody>';
+  rows.forEach(function(r){
+    h+='<tr>'
+      +'<td style="font-family:monospace;font-size:.75rem;color:#60a5fa">'+esc(r['Task Card Number']||'')+'</td>'
+      +'<td>'+esc(r._emp)+'</td>'
+      +'<td style="max-width:180px;overflow:hidden;text-overflow:ellipsis">'+esc(r._job)+'</td>'
+      +'<td>'+esc(r._loc)+'</td>'
+      +'<td>'+fmtS(r._assign)+'</td>'
+      +'<td>'+fmtS(r._finish)+'</td>'
+      +'<td class="n" style="text-align:center;font-family:monospace">'+(r._sel1!==null?r._sel1:'-')+'</td>'
+      +'<td>'+badgeSt(r._st1)+'</td>'
+      +'<td>'+fmtS(r._pic)+'</td>'
+      +'<td class="n" style="text-align:center;font-family:monospace">'+(r._sel2!==null?r._sel2:'-')+'</td>'
+      +'<td>'+badgeSt(r._st2)+'</td>'
+      +'<td>'+badgeStatus(r._status)+'</td>'
+      +'<td style="font-size:.72rem;color:var(--mu)">'+esc(r._appst)+'</td>'
+      +'</tr>';
+  });
+  h+='</tbody></table></div>';
+  document.getElementById('TBL').innerHTML=h;
+  drawPg(fil.length);
+}
+
+function drawEmp(){
+  // Group by employee
+  var empMap={};
+  fil.forEach(function(r){
+    var k=r._emp+'||'+r._job;
+    if(!empMap[k]) empMap[k]={nama:r._emp,job:r._job,tot:0,prf1:0,nprf1:0,prf2:0,nprf2:0,sel1s:[],sel2s:[]};
+    empMap[k].tot++;
+    if(r._st1==='Perform') empMap[k].prf1++;
+    if(r._st1==='Not Perform') empMap[k].nprf1++;
+    if(r._st2==='Perform') empMap[k].prf2++;
+    if(r._st2==='Not Perform') empMap[k].nprf2++;
+    if(r._sel1!==null) empMap[k].sel1s.push(r._sel1);
+    if(r._sel2!==null) empMap[k].sel2s.push(r._sel2);
+  });
+  var rows=Object.values(empMap).sort(function(a,b){return a.nama.localeCompare(b.nama);});
+  var start=(pg-1)*PS, page=rows.slice(start,start+PS);
+  var h='<div class="tw"><table><thead><tr>'
+    +'<th>Karyawan</th><th>Job Title</th><th>Total</th>'
+    +'<th>Perform 1</th><th>Not Perform 1</th><th>Rate 1</th><th>Avg Selisih 1</th>'
+    +'<th>Perform 2</th><th>Not Perform 2</th><th>Rate 2</th><th>Avg Selisih 2</th>'
+    +'</tr></thead><tbody>';
+  page.forEach(function(r){
+    var rate1=r.tot?Math.round(r.prf1/r.tot*100):0;
+    var rate2=r.prf2+r.nprf2>0?Math.round(r.prf2/(r.prf2+r.nprf2)*100):'-';
+    var avg1=r.sel1s.length?Math.round(r.sel1s.reduce(function(a,b){return a+b;},0)/r.sel1s.length*10)/10:'-';
+    var avg2=r.sel2s.length?Math.round(r.sel2s.reduce(function(a,b){return a+b;},0)/r.sel2s.length*10)/10:'-';
+    h+='<tr>'
+      +'<td style="font-weight:600">'+esc(r.nama)+'</td>'
+      +'<td style="font-size:.75rem;color:var(--mu)">'+esc(r.job)+'</td>'
+      +'<td style="text-align:center">'+r.tot+'</td>'
+      +'<td style="text-align:center;color:#10b981;font-weight:700">'+r.prf1+'</td>'
+      +'<td style="text-align:center;color:#ef4444;font-weight:700">'+r.nprf1+'</td>'
+      +'<td style="text-align:center"><span style="color:'+(rate1>=80?'#10b981':rate1>=50?'#f59e0b':'#ef4444')+';font-weight:700">'+rate1+'%</span></td>'
+      +'<td style="text-align:center;font-family:monospace">'+avg1+'</td>'
+      +'<td style="text-align:center;color:#8b5cf6;font-weight:700">'+r.prf2+'</td>'
+      +'<td style="text-align:center;color:#ef4444;font-weight:700">'+r.nprf2+'</td>'
+      +'<td style="text-align:center"><span style="color:'+(rate2==='-'?'var(--mu)':rate2>=80?'#10b981':rate2>=50?'#f59e0b':'#ef4444')+';font-weight:700">'+rate2+(rate2!=='-'?'%':'')+'</span></td>'
+      +'<td style="text-align:center;font-family:monospace">'+avg2+'</td>'
+      +'</tr>';
+  });
+  h+='</tbody></table></div>';
+  document.getElementById('TBL').innerHTML=h;
+  drawPg(rows.length);
+}
+
+function badgeSt(st){
+  if(st==='Perform') return '<span class="badge p">✓ Perform</span>';
+  if(st==='Not Perform') return '<span class="badge np">✗ Not Perform</span>';
+  return '<span class="badge nd">— No Data</span>';
+}
+function badgeStatus(st){
+  if(st==='Finish') return '<span class="badge fin">Finish</span>';
+  if(st==='Start')  return '<span class="badge sta">Start</span>';
+  return '<span class="badge nd">'+esc(st)+'</span>';
+}
+
+function drawPg(total){
+  var tot=Math.ceil(total/PS), el=document.getElementById('PG');
+  if(tot<=1){el.innerHTML='';return;}
+  var h='<span>Hal '+pg+'/'+tot+'</span>';
+  h+='<button '+(pg===1?'disabled':'')+' onclick="gp(1)">«</button>';
+  h+='<button '+(pg===1?'disabled':'')+' onclick="gp('+(pg-1)+')">‹</button>';
+  for(var i=Math.max(1,pg-2);i<=Math.min(tot,pg+2);i++)
+    h+='<button class="'+(i===pg?'on':'')+'" onclick="gp('+i+')">'+i+'</button>';
+  h+='<button '+(pg===tot?'disabled':'')+' onclick="gp('+(pg+1)+')">›</button>';
+  h+='<button '+(pg===tot?'disabled':'')+' onclick="gp('+tot+')">»</button>';
+  el.innerHTML=h;
+}
+function gp(p){pg=p;drawTable();window.scrollTo(0,window.scrollY);}
+
+// ── Export Excel ──────────────────────────────────────────────────────────────
+function expExcel(){
+  if(!fil.length){alert('Tidak ada data.');return;}
+  var wb=XLSX.utils.book_new();
+
+  // Sheet 1: Detail
+  var hdr=['Task Card Number','Employee Name','Job Title','Unit','Job Location',
+    'Status','Approval Status',
+    'Job Assigned Date','Finish Date','Selisih 1 (hari)','Status 1 (Assign→Finish)',
+    'PIC Area Approved Date','Selisih 2 (hari)','Status 2 (Finish→PIC)',
+    'Manager Approved Date'];
+  var data=[hdr];
+  fil.forEach(function(r){
+    data.push([
+      r['Task Card Number']||'',
+      r._emp, r._job, r._unit, r._loc,
+      r._status, r._appst,
+      fmtS(r._assign), fmtS(r._finish),
+      r._sel1!==null?r._sel1:'', r._st1,
+      fmtS(r._pic),
+      r._sel2!==null?r._sel2:'', r._st2,
+      fmtS(r._mgr)
+    ]);
+  });
+  var ws1=XLSX.utils.aoa_to_sheet(data);
+  ws1['!cols']=hdr.map(function(){return{wch:22};});
+  XLSX.utils.book_append_sheet(wb,ws1,'Detail');
+
+  // Sheet 2: Per Karyawan
+  var empMap={};
+  fil.forEach(function(r){
+    var k=r._emp+'||'+r._job;
+    if(!empMap[k]) empMap[k]={nama:r._emp,job:r._job,tot:0,prf1:0,nprf1:0,prf2:0,nprf2:0,sel1s:[],sel2s:[]};
+    empMap[k].tot++;
+    if(r._st1==='Perform') empMap[k].prf1++; else if(r._st1==='Not Perform') empMap[k].nprf1++;
+    if(r._st2==='Perform') empMap[k].prf2++; else if(r._st2==='Not Perform') empMap[k].nprf2++;
+    if(r._sel1!==null) empMap[k].sel1s.push(r._sel1);
+    if(r._sel2!==null) empMap[k].sel2s.push(r._sel2);
+  });
+  var hdr2=['Karyawan','Job Title','Total Task','Perform (Assign→Finish)','Not Perform (Assign→Finish)','Rate 1 (%)','Avg Selisih 1','Perform (Finish→PIC)','Not Perform (Finish→PIC)','Rate 2 (%)','Avg Selisih 2'];
+  var data2=[hdr2];
+  Object.values(empMap).sort(function(a,b){return a.nama.localeCompare(b.nama);}).forEach(function(r){
+    var rate1=r.tot?Math.round(r.prf1/r.tot*100):0;
+    var tot2=r.prf2+r.nprf2;
+    var rate2=tot2?Math.round(r.prf2/tot2*100):'-';
+    var avg1=r.sel1s.length?Math.round(r.sel1s.reduce(function(a,b){return a+b;},0)/r.sel1s.length*10)/10:'-';
+    var avg2=r.sel2s.length?Math.round(r.sel2s.reduce(function(a,b){return a+b;},0)/r.sel2s.length*10)/10:'-';
+    data2.push([r.nama,r.job,r.tot,r.prf1,r.nprf1,rate1,avg1,r.prf2,r.nprf2,rate2,avg2]);
+  });
+  var ws2=XLSX.utils.aoa_to_sheet(data2);
+  ws2['!cols']=hdr2.map(function(){return{wch:24};});
+  XLSX.utils.book_append_sheet(wb,ws2,'Per Karyawan');
+
+  // Sheet 3: Summary per tanggal
+  var dateMap={};
+  fil.forEach(function(r){
+    if(!r._akey) return;
+    if(!dateMap[r._akey]) dateMap[r._akey]={tgl:fmtS(r._assign),tot:0,prf1:0,nprf1:0,prf2:0,nprf2:0};
+    dateMap[r._akey].tot++;
+    if(r._st1==='Perform') dateMap[r._akey].prf1++; else if(r._st1==='Not Perform') dateMap[r._akey].nprf1++;
+    if(r._st2==='Perform') dateMap[r._akey].prf2++; else if(r._st2==='Not Perform') dateMap[r._akey].nprf2++;
+  });
+  var hdr3=['Tanggal Assign','Total','Perform (Assign→Finish)','Not Perform (Assign→Finish)','Rate 1 (%)','Perform (Finish→PIC)','Not Perform (Finish→PIC)','Rate 2 (%)'];
+  var data3=[hdr3];
+  Object.keys(dateMap).sort().forEach(function(k){
+    var d=dateMap[k];
+    data3.push([d.tgl,d.tot,d.prf1,d.nprf1,d.tot?Math.round(d.prf1/d.tot*100):0,d.prf2,d.nprf2,d.tot?Math.round(d.prf2/d.tot*100):0]);
+  });
+  var ws3=XLSX.utils.aoa_to_sheet(data3);
+  ws3['!cols']=hdr3.map(function(){return{wch:22};});
+  XLSX.utils.book_append_sheet(wb,ws3,'Per Tanggal');
+
+  var dF=document.getElementById('DF').value||'';
+  var dT=document.getElementById('DT').value||'';
+  XLSX.writeFile(wb,'TaskCard_Dashboard'+(dF?'_'+dF:'')+(dT?'_sd_'+dT:'')+'.xlsx');
+}
+</script>
+</body>
+</html>
